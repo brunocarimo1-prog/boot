@@ -5,7 +5,8 @@ from unittest.mock import patch
 
 import pandas as pd
 
-from forex_scanner import analyze_closed_candles
+from charting import BUY_COLOR, SELL_COLOR, create_candlestick_figure
+from forex_scanner import analyze_closed_candles, classify_candle_history
 from mt5_feed import scan_market
 
 
@@ -55,6 +56,31 @@ class AnalyzeClosedCandlesTests(unittest.TestCase):
     def test_requires_enough_history(self):
         with self.assertRaisesRegex(ValueError, "closed candles"):
             analyze_closed_candles(candles_with_latest(1.0, 1.1, 0.9, 1.08, 250).tail(10))
+
+    def test_classifies_historical_buy_and_sell_spikes_for_charting(self):
+        buy_history = classify_candle_history(candles_with_latest(1.0, 1.1, 0.9, 1.08, 250))
+        sell_history = classify_candle_history(candles_with_latest(1.0, 1.1, 0.9, 0.92, 250))
+        self.assertEqual(buy_history.iloc[-1]["event"], "Potential buy pressure")
+        self.assertEqual(sell_history.iloc[-1]["event"], "Potential sell pressure")
+        self.assertEqual(buy_history.iloc[-1]["volume_ratio"], 2.5)
+
+
+class CandlestickFigureTests(unittest.TestCase):
+    def test_spike_candles_are_blue_or_yellow_and_have_direction_markers(self):
+        history = candles_with_latest(1.0, 1.1, 0.9, 1.08, 250)
+        history.loc[history.index[-1], "event"] = "Potential buy pressure"
+        history.loc[history.index[-2], "event"] = "Potential sell pressure"
+        history.loc[history.index[-2], ["open", "high", "low", "close"]] = [1.0, 1.1, 0.9, 0.92]
+        history["volume_ratio"] = 2.5
+
+        figure = create_candlestick_figure(history, "EURUSD", "M15")
+
+        buy_candle = next(trace for trace in figure.data if trace.name == "Buy-volume spike candle")
+        sell_candle = next(trace for trace in figure.data if trace.name == "Sell-volume spike candle")
+        self.assertEqual(buy_candle.increasing.line.color, BUY_COLOR)
+        self.assertEqual(sell_candle.increasing.line.color, SELL_COLOR)
+        self.assertIn("BUY signal", [trace.name for trace in figure.data])
+        self.assertIn("SELL signal", [trace.name for trace in figure.data])
 
 
 class ScanMarketTests(unittest.TestCase):
