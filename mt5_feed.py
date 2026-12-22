@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pandas as pd
 
-from forex_scanner import analyze_closed_candles
+from forex_scanner import analyze_closed_candles, classify_candle_history
 
 
 TIMEFRAMES = {
@@ -73,7 +73,11 @@ def scan_market(
                 )
                 result.update({"symbol": symbol, "status": "OK"})
                 results.append(result)
-                histories[symbol] = closed.tail(min(bars, 250)).copy()
+                histories[symbol] = classify_candle_history(
+                    closed,
+                    volume_threshold=volume_threshold,
+                    baseline_bars=baseline_bars,
+                ).tail(min(bars, 250))
             except Exception as exc:
                 results.append(
                     {

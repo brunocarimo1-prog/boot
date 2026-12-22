@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-import plotly.graph_objects as go
 import streamlit as st
 
+from charting import create_candlestick_figure
 from mt5_feed import scan_market
 
 
@@ -98,26 +98,7 @@ else:
     if available_symbols:
         selected = st.selectbox("Inspect symbol", available_symbols)
         history = histories[selected]
-        figure = go.Figure(
-            data=[
-                go.Candlestick(
-                    x=history["time"],
-                    open=history["open"],
-                    high=history["high"],
-                    low=history["low"],
-                    close=history["close"],
-                    name=selected,
-                )
-            ]
-        )
-        figure.update_layout(
-            title=f"{selected} · {settings['timeframe']} · closed candles",
-            xaxis_title="UTC time",
-            yaxis_title="Price",
-            template="plotly_dark",
-            height=500,
-            xaxis_rangeslider_visible=False,
-        )
+        figure = create_candlestick_figure(history, selected, settings["timeframe"])
         st.plotly_chart(figure, use_container_width=True)
 
 st.divider()

@@ -6,7 +6,7 @@ A Streamlit dashboard that scans multiple broker symbols from MetaTrader 5 and h
 
 - Scans a configurable list of symbols and timeframes.
 - Compares the latest **closed** candle's tick volume with the median of the previous 20 closed candles.
-- Shows the scan results and a candlestick chart for a selected successfully scanned symbol.
+- Shows the scan results and a candlestick chart for a selected successfully scanned symbol. Potential buy-pressure spike candles are blue and marked BUY; potential sell-pressure spikes are yellow and marked SELL.
 - Does not place trades or claim to identify specific institutions or orders.
 
 Spot Forex has no single centralized volume tape. MT5 tick volume counts price updates from the connected broker and is only an activity proxy. A volume spike is not proof of institutional buying or selling.
