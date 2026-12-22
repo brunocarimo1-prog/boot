@@ -6,7 +6,7 @@ from charting import create_candlestick_figure
 from mt5_feed import scan_market
 
 
-DEFAULT_SYMBOLS = "EURUSD, GBPUSD, USDJPY, USDCHF, USDCAD, AUDUSD, NZDUSD"
+DEFAULT_SYMBOLS = "XAUUSD, EURUSD, GBPUSD, USDJPY, USDCHF, USDCAD, AUDUSD, NZDUSD"
 
 st.set_page_config(
     page_title="Forex Big-Player Activity Scanner",
