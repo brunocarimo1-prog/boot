@@ -71,13 +71,42 @@ def scan_market(
                     volume_threshold=volume_threshold,
                     baseline_bars=baseline_bars,
                 )
-                result.update({"symbol": symbol, "status": "OK"})
+                tick = mt5.symbol_info_tick(symbol)
+                result.update(
+                    {
+                        "symbol": symbol,
+                        "digits": int(info.digits),
+                        "status": "OK",
+                        "bid": float(tick.bid) if tick and tick.bid else None,
+                        "ask": float(tick.ask) if tick and tick.ask else None,
+                        "tick_time": (
+                            pd.to_datetime(tick.time_msc, unit="ms", utc=True)
+                            if tick and tick.time_msc
+                            else None
+                        ),
+                    }
+                )
+                if result["bid"] is None or result["ask"] is None:
+                    result["status"] = f"No live bid/ask: {mt5.last_error()}"
                 results.append(result)
-                histories[symbol] = classify_candle_history(
+                history = classify_candle_history(
                     closed,
                     volume_threshold=volume_threshold,
                     baseline_bars=baseline_bars,
                 ).tail(min(bars, 250))
+                forming_candle = candles.iloc[-1].to_dict()
+                forming_candle.update(
+                    {
+                        "event": "Forming candle",
+                        "volume_ratio": None,
+                        "baseline_volume": None,
+                        "close_location": None,
+                    }
+                )
+                histories[symbol] = pd.concat(
+                    [history, pd.DataFrame([forming_candle])],
+                    ignore_index=True,
+                )
             except Exception as exc:
                 results.append(
                     {

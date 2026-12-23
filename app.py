@@ -10,6 +10,7 @@ from mt5_feed import scan_market
 
 DEFAULT_SYMBOLS = "XAUUSD, EURUSD, GBPUSD, USDJPY, USDCHF, USDCAD, AUDUSD, NZDUSD"
 REFRESH_INTERVALS = {
+    "1 second (live)": 1,
     "30 seconds": 30,
     "1 minute": 60,
     "2 minutes": 120,
@@ -50,7 +51,8 @@ with st.sidebar:
     refresh_label = st.selectbox(
         "Automatic refresh interval",
         options=list(REFRESH_INTERVALS),
-        index=2,
+        index=0,
+        help="1-second polling refreshes MT5 quotes and the currently forming candle.",
     )
     refresh_seconds = REFRESH_INTERVALS[refresh_label]
 
@@ -67,7 +69,7 @@ def render_market_scan(
         st.error("Enter at least one broker symbol.")
         return
 
-    st.caption(f"Automatic MT5 scan every {refresh_label} while this dashboard is open.")
+    st.caption(f"MT5 quote and candle refresh: {refresh_label} while this dashboard is open.")
     st.button("Scan market now", type="primary")
 
     try:
@@ -114,17 +116,23 @@ def render_market_scan(
         "volume_ratio",
         "tick_volume",
         "baseline_volume",
+        "bid",
+        "ask",
+        "tick_time",
         "time",
         "close",
     ]
     table = [{key: result.get(key) for key in columns} for result in results]
     st.dataframe(
         table,
-        use_container_width=True,
+        width="stretch",
         hide_index=True,
         column_config={
             "volume_ratio": st.column_config.NumberColumn("Volume / baseline", format="%.2f×"),
             "baseline_volume": st.column_config.NumberColumn("Prior median volume", format="%.1f"),
+            "bid": st.column_config.NumberColumn("Bid", format="%.5f"),
+            "ask": st.column_config.NumberColumn("Ask", format="%.5f"),
+            "tick_time": st.column_config.DatetimeColumn("MT5 tick time (UTC)", format="YYYY-MM-DD HH:mm:ss"),
             "close": st.column_config.NumberColumn("Last close", format="%.5f"),
             "time": st.column_config.DatetimeColumn("Closed candle time", format="YYYY-MM-DD HH:mm"),
         },
@@ -134,8 +142,30 @@ def render_market_scan(
     if available_symbols:
         selected = st.selectbox("Inspect symbol", available_symbols)
         history = histories[selected]
-        figure = create_candlestick_figure(history, selected, settings["timeframe"])
-        st.plotly_chart(figure, use_container_width=True)
+        selected_result = next(result for result in results if result["symbol"] == selected)
+        bid, ask = st.columns(2)
+        digits = selected_result.get("digits", 5)
+        bid.metric(
+            "MT5 Bid",
+            f"{selected_result['bid']:.{digits}f}" if selected_result.get("bid") is not None else "Unavailable",
+        )
+        ask.metric(
+            "MT5 Ask",
+            f"{selected_result['ask']:.{digits}f}" if selected_result.get("ask") is not None else "Unavailable",
+        )
+        tick_time = selected_result.get("tick_time")
+        if tick_time is not None:
+            st.caption(f"Timestamp of selected symbol's latest MT5 tick: {tick_time.strftime('%Y-%m-%d %H:%M:%S UTC')}")
+        bid_value = selected_result.get("bid")
+        ask_value = selected_result.get("ask")
+        live_price = (bid_value + ask_value) / 2 if bid_value is not None and ask_value is not None else None
+        figure = create_candlestick_figure(
+            history,
+            selected,
+            settings["timeframe"],
+            live_price=live_price,
+        )
+        st.plotly_chart(figure, width="stretch")
 
 
 refresh_market_scan = st.fragment(

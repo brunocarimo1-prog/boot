@@ -10,7 +10,12 @@ BUY_COLOR = "#1E90FF"
 SELL_COLOR = "#FFD700"
 
 
-def create_candlestick_figure(history: pd.DataFrame, symbol: str, timeframe: str) -> go.Figure:
+def create_candlestick_figure(
+    history: pd.DataFrame,
+    symbol: str,
+    timeframe: str,
+    live_price: float | None = None,
+) -> go.Figure:
     """Build a candle chart with colored volume-spike candles and direction markers."""
     figure = go.Figure()
     figure.add_trace(
@@ -27,6 +32,24 @@ def create_candlestick_figure(history: pd.DataFrame, symbol: str, timeframe: str
             decreasing_fillcolor="#EF5350",
         )
     )
+
+    forming_candle = history[history["event"] == "Forming candle"]
+    if not forming_candle.empty:
+        figure.add_trace(
+            go.Candlestick(
+                x=forming_candle["time"],
+                open=forming_candle["open"],
+                high=forming_candle["high"],
+                low=forming_candle["low"],
+                close=forming_candle["close"],
+                name="Forming candle · live MT5",
+                increasing_line_color="#B0BEC5",
+                increasing_fillcolor="#B0BEC5",
+                decreasing_line_color="#78909C",
+                decreasing_fillcolor="#78909C",
+                showlegend=True,
+            )
+        )
 
     for event, color, label in (
         ("Potential buy pressure", BUY_COLOR, "Buy-volume spike"),
@@ -85,8 +108,19 @@ def create_candlestick_figure(history: pd.DataFrame, symbol: str, timeframe: str
             )
         )
 
+    if not forming_candle.empty:
+        latest = forming_candle.iloc[-1]
+        displayed_price = float(live_price if live_price is not None else latest["close"])
+        figure.add_hline(
+            y=displayed_price,
+            line_dash="dot",
+            line_color="#FFFFFF",
+            annotation_text=f"MT5 live {displayed_price:.5f}",
+            annotation_position="right",
+        )
+
     figure.update_layout(
-        title=f"{symbol} · {timeframe} · blue = buy pressure, yellow = sell pressure",
+        title=f"{symbol} · {timeframe} · live candle · blue = buy, yellow = sell",
         xaxis_title="UTC time",
         yaxis_title="Price",
         template="plotly_dark",
