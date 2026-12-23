@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 import pandas as pd
 
+from audio_alerts import generate_alert_sound, new_alerts_once
 from charting import BUY_COLOR, SELL_COLOR, create_candlestick_figure
 from forex_scanner import analyze_closed_candles, classify_candle_history, high_volume_alerts
 from mt5_feed import scan_market
@@ -77,6 +78,31 @@ class AnalyzeClosedCandlesTests(unittest.TestCase):
             ["EURUSD", "GBPUSD"],
         )
         self.assertEqual(high_volume_alerts(events, "M15"), [])
+
+    def test_audio_alert_is_generated_once_per_symbol_candle_and_event(self):
+        candle_time = pd.Timestamp("2026-01-01 01:40", tz="UTC")
+        alert = {
+            "symbol": "EURUSD",
+            "event": "Potential buy pressure",
+            "volume_ratio": 2.5,
+            "time": candle_time,
+        }
+
+        fresh_alerts, seen_keys = new_alerts_once([alert], set())
+        repeated_alerts, repeated_keys = new_alerts_once([alert], seen_keys)
+
+        self.assertEqual(fresh_alerts, [alert])
+        self.assertEqual(repeated_alerts, [])
+        self.assertEqual(repeated_keys, seen_keys)
+
+    def test_generated_alert_is_a_valid_wav(self):
+        import io
+        import wave
+
+        with wave.open(io.BytesIO(generate_alert_sound()), "rb") as wav:
+            self.assertEqual(wav.getnchannels(), 1)
+            self.assertEqual(wav.getsampwidth(), 2)
+            self.assertGreater(wav.getnframes(), 0)
 
 
 class CandlestickFigureTests(unittest.TestCase):
