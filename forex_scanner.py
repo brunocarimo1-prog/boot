@@ -5,6 +5,25 @@ from __future__ import annotations
 import pandas as pd
 
 
+HIGH_VOLUME_EVENTS = {
+    "Potential buy pressure",
+    "Potential sell pressure",
+    "High volume, unclear direction",
+}
+
+
+def high_volume_alerts(results: list[dict], timeframe: str) -> list[dict]:
+    """Return high-volume candle events for the M5 dashboard alert."""
+    if timeframe != "M5":
+        return []
+    return [
+        result
+        for result in results
+        if result.get("event") in HIGH_VOLUME_EVENTS
+        and result.get("volume_ratio") is not None
+    ]
+
+
 def _validate_candles(candles: pd.DataFrame, volume_threshold: float, baseline_bars: int) -> None:
     required = {"time", "open", "high", "low", "close", "tick_volume"}
     missing = required.difference(candles.columns)

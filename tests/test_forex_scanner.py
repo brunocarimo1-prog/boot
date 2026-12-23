@@ -6,7 +6,7 @@ from unittest.mock import patch
 import pandas as pd
 
 from charting import BUY_COLOR, SELL_COLOR, create_candlestick_figure
-from forex_scanner import analyze_closed_candles, classify_candle_history
+from forex_scanner import analyze_closed_candles, classify_candle_history, high_volume_alerts
 from mt5_feed import scan_market
 
 
@@ -63,6 +63,20 @@ class AnalyzeClosedCandlesTests(unittest.TestCase):
         self.assertEqual(buy_history.iloc[-1]["event"], "Potential buy pressure")
         self.assertEqual(sell_history.iloc[-1]["event"], "Potential sell pressure")
         self.assertEqual(buy_history.iloc[-1]["volume_ratio"], 2.5)
+
+    def test_high_volume_alerts_only_return_spikes_for_m5(self):
+        events = [
+            {"symbol": "EURUSD", "event": "Potential buy pressure", "volume_ratio": 2.5},
+            {"symbol": "GBPUSD", "event": "High volume, unclear direction", "volume_ratio": 2.1},
+            {"symbol": "USDJPY", "event": "No volume spike", "volume_ratio": 1.0},
+            {"symbol": "USDCHF", "event": "Potential sell pressure", "volume_ratio": None},
+        ]
+
+        self.assertEqual(
+            [event["symbol"] for event in high_volume_alerts(events, "M5")],
+            ["EURUSD", "GBPUSD"],
+        )
+        self.assertEqual(high_volume_alerts(events, "M15"), [])
 
 
 class CandlestickFigureTests(unittest.TestCase):

@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 import streamlit as st
 
 from charting import create_candlestick_figure
+from forex_scanner import high_volume_alerts
 from mt5_feed import scan_market
 
 
@@ -109,6 +110,25 @@ def render_market_scan(
         f"Last successful scan: {scan_time} · {', '.join(settings['symbols'])} · "
         f"{settings['timeframe']} · threshold {settings['threshold']:.1f}×"
     )
+    alerts = high_volume_alerts(results, settings["timeframe"])
+    if alerts:
+        alert_details = []
+        for alert in alerts:
+            candle_time = alert.get("time")
+            candle_time_text = (
+                candle_time.strftime("%H:%M UTC")
+                if hasattr(candle_time, "strftime")
+                else str(candle_time)
+            )
+            alert_details.append(
+                f"{alert['symbol']}: {alert['event']} "
+                f"({alert['volume_ratio']:.2f}× baseline, candle {candle_time_text})"
+            )
+        st.warning(
+            "High tick-volume event on the M5 closed candle — " + " · ".join(alert_details),
+            icon="🚨",
+        )
+
     columns = [
         "symbol",
         "status",
