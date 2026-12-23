@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import streamlit as st
 
@@ -9,7 +9,16 @@ from mt5_feed import scan_market
 
 
 DEFAULT_SYMBOLS = "XAUUSD, EURUSD, GBPUSD, USDJPY, USDCHF, USDCAD, AUDUSD, NZDUSD"
-AUTO_REFRESH_INTERVAL = "2m"
+REFRESH_INTERVALS = {
+    "30 seconds": 30,
+    "1 minute": 60,
+    "2 minutes": 120,
+    "3 minutes": 180,
+    "5 minutes": 300,
+    "10 minutes": 600,
+    "15 minutes": 900,
+    "30 minutes": 1800,
+}
 
 st.set_page_config(
     page_title="Forex Big-Player Activity Scanner",
@@ -38,15 +47,27 @@ with st.sidebar:
         value=2.0,
         step=0.1,
     )
+    refresh_label = st.selectbox(
+        "Automatic refresh interval",
+        options=list(REFRESH_INTERVALS),
+        index=2,
+    )
+    refresh_seconds = REFRESH_INTERVALS[refresh_label]
 
-@st.fragment(run_every=AUTO_REFRESH_INTERVAL)
-def render_market_scan(symbols_text: str, timeframe: str, bars: int, volume_threshold: float) -> None:
+
+def render_market_scan(
+    symbols_text: str,
+    timeframe: str,
+    bars: int,
+    volume_threshold: float,
+    refresh_label: str,
+) -> None:
     symbols = list(dict.fromkeys(symbol.strip().upper() for symbol in symbols_text.split(",") if symbol.strip()))
     if not symbols:
         st.error("Enter at least one broker symbol.")
         return
 
-    st.caption("Automatic MT5 scan every 2 minutes while this dashboard is open.")
+    st.caption(f"Automatic MT5 scan every {refresh_label} while this dashboard is open.")
     st.button("Scan market now", type="primary")
 
     try:
@@ -117,7 +138,16 @@ def render_market_scan(symbols_text: str, timeframe: str, bars: int, volume_thre
         st.plotly_chart(figure, use_container_width=True)
 
 
-render_market_scan(symbols_text, timeframe, int(bars), float(volume_threshold))
+refresh_market_scan = st.fragment(
+    run_every=timedelta(seconds=refresh_seconds)
+)(render_market_scan)
+refresh_market_scan(
+    symbols_text,
+    timeframe,
+    int(bars),
+    float(volume_threshold),
+    refresh_label,
+)
 
 st.divider()
 st.caption(
