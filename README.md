@@ -4,7 +4,7 @@ A Streamlit dashboard that scans multiple broker symbols from MetaTrader 5 and h
 
 ## What it does (and does not do)
 
-- Scans a configurable list of symbols and timeframes automatically every two minutes while the dashboard is open. The **Scan market now** button starts an extra scan immediately.
+- Scans a configurable list of symbols and timeframes automatically at a selectable interval (30 seconds to 30 minutes, defaulting to 2 minutes) while the dashboard is open. The **Scan market now** button starts an extra scan immediately.
 - Compares the latest **closed** candle's tick volume with the median of the previous 20 closed candles.
 - Shows the scan results and a candlestick chart for a selected successfully scanned symbol. Potential buy-pressure spike candles are blue and marked BUY; potential sell-pressure spikes are yellow and marked SELL.
 - Does not place trades or claim to identify specific institutions or orders.
