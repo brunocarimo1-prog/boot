@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 import streamlit as st
 
 from charting import create_candlestick_figure
@@ -7,6 +9,7 @@ from mt5_feed import scan_market
 
 
 DEFAULT_SYMBOLS = "XAUUSD, EURUSD, GBPUSD, USDJPY, USDCHF, USDCAD, AUDUSD, NZDUSD"
+AUTO_REFRESH_INTERVAL = "2m"
 
 st.set_page_config(
     page_title="Forex Big-Player Activity Scanner",
@@ -35,41 +38,53 @@ with st.sidebar:
         value=2.0,
         step=0.1,
     )
-    scan_clicked = st.button("Scan market", type="primary", use_container_width=True)
 
-if scan_clicked:
+@st.fragment(run_every=AUTO_REFRESH_INTERVAL)
+def render_market_scan(symbols_text: str, timeframe: str, bars: int, volume_threshold: float) -> None:
     symbols = list(dict.fromkeys(symbol.strip().upper() for symbol in symbols_text.split(",") if symbol.strip()))
     if not symbols:
         st.error("Enter at least one broker symbol.")
-    else:
-        try:
-            with st.spinner("Connecting to MT5 and scanning symbols..."):
-                results, histories = scan_market(
-                    symbols,
-                    timeframe,
-                    int(bars),
-                    float(volume_threshold),
-                )
-            st.session_state["scan_results"] = results
-            st.session_state["scan_histories"] = histories
-            st.session_state["scan_settings"] = {
-                "timeframe": timeframe,
-                "threshold": volume_threshold,
-                "symbols": symbols,
-            }
-        except Exception as exc:
-            st.error(str(exc))
+        return
 
-results = st.session_state.get("scan_results", [])
-histories = st.session_state.get("scan_histories", {})
-settings = st.session_state.get("scan_settings")
+    st.caption("Automatic MT5 scan every 2 minutes while this dashboard is open.")
+    st.button("Scan market now", type="primary")
 
-if not results:
-    st.info("Configure your symbols and scan to see activity.")
-else:
+    try:
+        with st.spinner("Connecting to MT5 and scanning symbols..."):
+            results, histories = scan_market(
+                symbols,
+                timeframe,
+                int(bars),
+                float(volume_threshold),
+            )
+        st.session_state["scan_results"] = results
+        st.session_state["scan_histories"] = histories
+        st.session_state["scan_settings"] = {
+            "timeframe": timeframe,
+            "threshold": volume_threshold,
+            "symbols": symbols,
+        }
+        st.session_state["last_scan_time"] = datetime.now(timezone.utc)
+        st.session_state.pop("scan_error", None)
+    except Exception as exc:
+        st.session_state["scan_error"] = str(exc)
+
+    if error := st.session_state.get("scan_error"):
+        st.error(f"Market scan failed: {error}")
+
+    results = st.session_state.get("scan_results", [])
+    histories = st.session_state.get("scan_histories", {})
+    settings = st.session_state.get("scan_settings")
+
+    if not results:
+        st.info("Waiting for the first successful scan.")
+        return
+
+    last_scan = st.session_state.get("last_scan_time")
+    scan_time = last_scan.strftime("%Y-%m-%d %H:%M:%S UTC") if last_scan else "unknown"
     st.caption(
-        f"Last scan: {', '.join(settings['symbols'])} · {settings['timeframe']} · "
-        f"threshold {settings['threshold']:.1f}×"
+        f"Last successful scan: {scan_time} · {', '.join(settings['symbols'])} · "
+        f"{settings['timeframe']} · threshold {settings['threshold']:.1f}×"
     )
     columns = [
         "symbol",
@@ -100,6 +115,9 @@ else:
         history = histories[selected]
         figure = create_candlestick_figure(history, selected, settings["timeframe"])
         st.plotly_chart(figure, use_container_width=True)
+
+
+render_market_scan(symbols_text, timeframe, int(bars), float(volume_threshold))
 
 st.divider()
 st.caption(
