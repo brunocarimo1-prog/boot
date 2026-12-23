@@ -122,8 +122,13 @@ class ScanMarketTests(unittest.TestCase):
             TIMEFRAME_M15=15,
             initialize=lambda: True,
             last_error=lambda: (0, "OK"),
-            symbol_info=lambda symbol: SimpleNamespace(visible=True),
+            symbol_info=lambda symbol: SimpleNamespace(visible=True, digits=5),
             copy_rates_from_pos=lambda symbol, timeframe, start_pos, count: rates,
+            symbol_info_tick=lambda symbol: SimpleNamespace(
+                bid=1.1899,
+                ask=1.1901,
+                time_msc=1767226800000,
+            ),
             shutdown=lambda: None,
         )
         with patch.dict(sys.modules, {"MetaTrader5": fake_mt5}):
@@ -131,7 +136,27 @@ class ScanMarketTests(unittest.TestCase):
 
         self.assertEqual(results[0]["event"], "Potential buy pressure")
         self.assertEqual(results[0]["volume_ratio"], 2.5)
-        self.assertEqual(histories["EURUSD"].iloc[-1]["close"], 1.08)
+        self.assertEqual(results[0]["bid"], 1.1899)
+        self.assertEqual(results[0]["ask"], 1.1901)
+        self.assertIsNotNone(results[0]["tick_time"])
+        self.assertEqual(histories["EURUSD"].iloc[-2]["close"], 1.08)
+        self.assertEqual(histories["EURUSD"].iloc[-1]["close"], 1.19)
+        self.assertEqual(histories["EURUSD"].iloc[-1]["event"], "Forming candle")
+
+    def test_chart_includes_live_forming_candle_and_price_line(self):
+        history = candles_with_latest(1.0, 1.1, 0.9, 1.08, 250)
+        history["event"] = "No volume spike"
+        live = history.iloc[[-1]].copy()
+        live.loc[:, ["open", "high", "low", "close"]] = [1.08, 1.2, 1.0, 1.19]
+        live.loc[:, "event"] = "Forming candle"
+        history = pd.concat([history, live], ignore_index=True)
+
+        figure = create_candlestick_figure(history, "EURUSD", "M15", live_price=1.1900)
+
+        forming_trace = next(trace for trace in figure.data if trace.name == "Forming candle · live MT5")
+        self.assertEqual(forming_trace.close[-1], 1.19)
+        live_line = next(shape for shape in figure.layout.shapes if shape.type == "line")
+        self.assertEqual(live_line.y0, 1.19)
 
 
 if __name__ == "__main__":
