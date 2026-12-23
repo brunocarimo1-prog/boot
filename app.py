@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 
 import streamlit as st
 
+from audio_alerts import generate_alert_sound, new_alerts_once
 from charting import create_candlestick_figure
 from forex_scanner import high_volume_alerts
 from mt5_feed import scan_market
@@ -56,6 +57,10 @@ with st.sidebar:
         help="1-second polling refreshes MT5 quotes and the currently forming candle.",
     )
     refresh_seconds = REFRESH_INTERVALS[refresh_label]
+    sound_enabled = st.checkbox("Sound for M5 volume alerts", value=True)
+    test_sound = st.button("Test sound")
+    if test_sound:
+        st.audio(generate_alert_sound(), format="audio/wav", autoplay=True)
 
 
 def render_market_scan(
@@ -128,6 +133,13 @@ def render_market_scan(
             "High tick-volume event on the M5 closed candle — " + " · ".join(alert_details),
             icon="🚨",
         )
+        new_alerts, seen_alert_keys = new_alerts_once(
+            alerts,
+            st.session_state.get("seen_m5_alert_keys", set()),
+        )
+        st.session_state["seen_m5_alert_keys"] = seen_alert_keys
+        if new_alerts and sound_enabled:
+            st.audio(generate_alert_sound(), format="audio/wav", autoplay=True)
 
     columns = [
         "symbol",
